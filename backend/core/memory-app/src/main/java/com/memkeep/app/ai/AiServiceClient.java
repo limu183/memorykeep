@@ -58,7 +58,7 @@ public class AiServiceClient {
         throw new AiServiceUnavailableException("AI 服务不可用：" + t.getMessage(), t);
     }
 
-    @Retry(name = "aiService")
+    @Retry(name = "aiEmbed")
     @CircuitBreaker(name = "aiService", fallbackMethod = "embedFallback")
     public EmbedResponse embed(EmbedRequest request) {
         log.debug("调用 AI 服务 /embed");

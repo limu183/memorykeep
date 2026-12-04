@@ -63,10 +63,22 @@ public class ExtractionProducer {
     public void submit(UUID memoryId, String content) {
         ExtractionMessage message = new ExtractionMessage(memoryId, content);
         try {
-            rocketMQTemplate.syncSend(TOPIC_MEMORY_FAST, message);
-            log.debug("抽取任务已投递 MQ memoryId={}", memoryId);
+            // 异步发送：MQ 劣化/故障不耦合到用户写入延迟（回调失败走本地兜底）
+            rocketMQTemplate.asyncSend(TOPIC_MEMORY_FAST, message,
+                    new org.apache.rocketmq.client.producer.SendCallback() {
+                        @Override
+                        public void onSuccess(org.apache.rocketmq.client.producer.SendResult sendResult) {
+                            log.debug("抽取任务已投递 MQ memoryId={}", memoryId);
+                        }
+
+                        @Override
+                        public void onException(Throwable e) {
+                            log.warn("RocketMQ 异步投递失败，降级为本地异步执行 memoryId={}", memoryId);
+                            aiExecutor.execute(() -> extractionExecutor.execute(message));
+                        }
+                    }, 3000);
         } catch (Exception e) {
-            log.warn("RocketMQ 投递失败，降级为本地异步执行 memoryId={}", memoryId);
+            log.warn("RocketMQ 投递异常，降级为本地异步执行 memoryId={}", memoryId);
             aiExecutor.execute(() -> extractionExecutor.execute(message));
         }
     }
