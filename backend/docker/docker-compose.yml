@@ -1,0 +1,109 @@
+name: memory-infra
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: memory
+      POSTGRES_USER: memory
+      POSTGRES_PASSWORD: memory123
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U memory -d memory"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  neo4j:
+    image: neo4j:5.26-community
+    environment:
+      NEO4J_AUTH: neo4j/memory123456
+      NEO4J_PLUGINS: '["apoc"]'
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j_data:/data
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.4
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.3.1
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+    ports:
+      - "9876:9876"
+
+  rocketmq-broker:
+    image: apache/rocketmq:5.3.1
+    command: sh mqbroker -n rocketmq-namesrv:9876 -c /home/rocketmq/conf/broker.conf
+    depends_on:
+      - rocketmq-namesrv
+    volumes:
+      - ./broker.conf:/home/rocketmq/conf/broker.conf:ro
+    environment:
+      JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn128m"
+    ports:
+      - "10909:10909"
+      - "10911:10911"
+      - "10912:10912"
+
+  rocketmq-dashboard:
+    image: apacherocketmq/rocketmq-dashboard:2.0.0
+    depends_on:
+      - rocketmq-namesrv
+    environment:
+      JAVA_OPTS: "-Drocketmq.namesrv.addr=rocketmq-namesrv:9876"
+    ports:
+      - "18080:8080"
+
+  # XXL-Job Admin（Phase 3 启用：docker compose --profile xxljob up -d）
+  # 首次启动前需将 xxl-job 官方 schema 导入 MySQL：
+  #   https://github.com/xuxueli/xxl-job/blob/master/doc/db/tables_xxl_job.sql
+  #   下载后放入 ./init/xxl-job/tables_xxl_job.sql（挂载为 MySQL 初始化脚本）
+  xxl-mysql:
+    image: mysql:8.4
+    profiles: ["xxljob"]
+    environment:
+      MYSQL_ROOT_PASSWORD: xxljob123
+      MYSQL_DATABASE: xxl_job
+    volumes:
+      - xxl_mysql_data:/var/lib/mysql
+      - ./init/xxl-job:/docker-entrypoint-initdb.d:ro
+
+  xxl-job-admin:
+    image: xuxueli/xxl-job-admin:2.4.1
+    profiles: ["xxljob"]
+    depends_on:
+      - xxl-mysql
+    environment:
+      PARAMS: >-
+        --spring.datasource.url=jdbc:mysql://xxl-mysql:3306/xxl_job?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+        --spring.datasource.username=root
+        --spring.datasource.password=xxljob123
+    ports:
+      - "18085:8080"
+
+volumes:
+  pg_data:
+  neo4j_data:
+  es_data:
+  xxl_mysql_data:

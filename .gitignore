@@ -1,0 +1,43 @@
+# Build artifacts
+target/
+build/
+dist/
+
+# Logs
+logs/
+*.log
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+
+# Secrets
+.env
+.env.local
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# CodeBuddy local data
+.codebuddy/
+
+# Local agent instructions (keep private)
+AGENTS.md
+
+# Internal design/spec docs (keep private)
+openspec/
+spec/

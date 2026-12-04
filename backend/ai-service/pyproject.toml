@@ -1,0 +1,15 @@
+[project]
+name = "memory-ai-service"
+version = "0.1.0"
+description = "MemKeep 风格记忆系统 - Python AI 服务（Embedding 与 LLM 实体抽取，仅供内网 Java Core 调用）"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30",
+    "openai>=1.50",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+]
+
+[tool.uv]
+package = false
