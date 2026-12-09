@@ -42,6 +42,10 @@ app:
     decay-per-day: ${LIFECYCLE_DECAY_PER_DAY:2.0}
     dormant-threshold: ${LIFECYCLE_DORMANT_THRESHOLD:30}
     decaying-threshold: ${LIFECYCLE_DECAYING_THRESHOLD:10}
+    # keyset 游标分页每批大小
+    decay-batch-size: ${LIFECYCLE_DECAY_BATCH_SIZE:500}
+    # 分布式锁租约时间（秒），需大于单次扫描耗时
+    decay-lock-lease-seconds: ${LIFECYCLE_DECAY_LOCK_LEASE_SECONDS:600}
   xxl-job:
     # 启用后由 XXL-Job 调度中心触发（docker compose --profile xxljob up -d）
     enabled: ${XXL_JOB_ENABLED:false}
@@ -49,8 +53,8 @@ app:
     app-name: memkeep-worker
     port: ${XXL_JOB_PORT:9999}
     address: ${XXL_JOB_ADDRESS:http://host.docker.internal:9999}
-    # 本地兜底调度间隔（毫秒），0 = 禁用
-    local-fallback-interval-ms: ${LOCAL_FALLBACK_INTERVAL_MS:300000}
+    # 本地兜底调度间隔（毫秒），默认每 24 小时一次；生产建议用 XXL-Job 固定 02:00 触发
+    local-fallback-interval-ms: ${LOCAL_FALLBACK_INTERVAL_MS:86400000}
   security:
     jwt-secret: ${SECRET_KEY:dev-only-secret-key-please-change-in-production-0123456789}
     jwt-ttl-minutes: 720
