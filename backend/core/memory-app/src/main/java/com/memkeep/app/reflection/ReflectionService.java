@@ -3,6 +3,7 @@ package com.memkeep.app.reflection;
 import com.memkeep.domain.Memory;
 import com.memkeep.domain.MemoryStatus;
 import com.memkeep.domain.repository.MemoryRepository;
+import com.memkeep.search.es.SearchIndexService;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.slf4j.Logger;
@@ -34,13 +35,16 @@ public class ReflectionService {
     private final Neo4jClient neo4jClient;
     private final MemoryRepository memoryRepository;
     private final RedissonClient redissonClient;
+    private final SearchIndexService searchIndexService;
 
     public ReflectionService(Neo4jClient neo4jClient,
                              MemoryRepository memoryRepository,
-                             RedissonClient redissonClient) {
+                             RedissonClient redissonClient,
+                             SearchIndexService searchIndexService) {
         this.neo4jClient = neo4jClient;
         this.memoryRepository = memoryRepository;
         this.redissonClient = redissonClient;
+        this.searchIndexService = searchIndexService;
     }
 
     /** 反思报告 */
@@ -90,14 +94,19 @@ public class ReflectionService {
         return rows.size();
     }
 
-    /** 价值评估：访问频繁（>=3 次）的休眠记忆 → 强度提升并恢复 ACTIVE */
-    private int valueAssessment() {
+    /** 价值评估：访问频繁（>=3 次）的休眠记忆 → 强度提升并恢复 ACTIVE，同步 ES 状态 */
+    int valueAssessment() {
         List<Memory> valuable = memoryRepository
                 .findByStatusAndAccessCountGreaterThanEqual(MemoryStatus.DORMANT, 3);
         for (Memory memory : valuable) {
             memory.setStrength(memory.getStrength().add(REACTIVATE_BOOST).min(new BigDecimal("100.00")));
             memory.setStatus(MemoryStatus.ACTIVE);
             memoryRepository.save(memory);
+            try {
+                searchIndexService.updateStatus(memory.getId(), MemoryStatus.ACTIVE.name());
+            } catch (Exception e) {
+                log.warn("ES 状态同步失败（待对账任务兜底）memoryId={}", memory.getId());
+            }
             log.info("价值评估激活休眠记忆 memoryId={} accessCount={}", memory.getId(), memory.getAccessCount());
         }
         return valuable.size();

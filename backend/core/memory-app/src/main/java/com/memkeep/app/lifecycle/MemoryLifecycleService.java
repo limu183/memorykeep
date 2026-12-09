@@ -129,22 +129,40 @@ public class MemoryLifecycleService {
         return report;
     }
 
-    /** 访问强化：检索/读取命中时提升强度（+5），DORMANT 恢复到 ACTIVE */
+    /**
+     * 访问强化：检索/读取命中时提升强度（+5）。
+     * DORMANT/DECAYING 按阈值逐级恢复：达到 dormantThreshold → ACTIVE；
+     * DECAYING 达到 decayingThreshold → DORMANT（单次 +5 通常先回 DORMANT，多次访问再回 ACTIVE）。
+     * 同时重置衰减基准 lastDecayAt，避免下次扫描重复扣减访问前的闲置时间。
+     */
     @Transactional
     public void reinforce(Memory memory) {
+        Instant now = Instant.now();
         BigDecimal boosted = memory.getStrength().add(new BigDecimal("5.00")).min(MAX_STRENGTH);
         memory.setStrength(boosted);
-        if (memory.getStatus() == MemoryStatus.DORMANT
-                && boosted.doubleValue() >= props.getLifecycle().getDormantThreshold()) {
-            memory.setStatus(MemoryStatus.ACTIVE);
-            try {
-                searchIndexService.updateStatus(memory.getId(), MemoryStatus.ACTIVE.name());
-            } catch (Exception e) {
-                log.warn("ES 状态同步失败（待对账任务兜底）memoryId={}", memory.getId());
+
+        MemoryStatus cur = memory.getStatus();
+        if (cur == MemoryStatus.DORMANT || cur == MemoryStatus.DECAYING) {
+            double s = boosted.doubleValue();
+            MemoryStatus target = cur;
+            if (s >= props.getLifecycle().getDormantThreshold()) {
+                target = MemoryStatus.ACTIVE;
+            } else if (cur == MemoryStatus.DECAYING && s >= props.getLifecycle().getDecayingThreshold()) {
+                target = MemoryStatus.DORMANT;
             }
-            log.info("休眠记忆因访问强化恢复 ACTIVE memoryId={}", memory.getId());
+            if (target != cur) {
+                memory.setStatus(target);
+                try {
+                    searchIndexService.updateStatus(memory.getId(), target.name());
+                } catch (Exception e) {
+                    log.warn("ES 状态同步失败（待对账任务兜底）memoryId={}", memory.getId());
+                }
+                log.info("记忆因访问强化恢复 {} memoryId={}", target, memory.getId());
+            }
         }
+
         memory.setAccessCount(memory.getAccessCount() + 1);
-        memory.setLastAccessAt(Instant.now());
+        memory.setLastAccessAt(now);
+        memory.setLastDecayAt(now);
     }
 }
