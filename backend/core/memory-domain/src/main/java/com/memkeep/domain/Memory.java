@@ -47,6 +47,10 @@ public class Memory {
     @Column(name = "last_access_at")
     private Instant lastAccessAt;
 
+    /** 上次衰减扫描时间基准，用于增量扣减（避免同日重复扫描重复扣减） */
+    @Column(name = "last_decay_at")
+    private Instant lastDecayAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -84,6 +88,8 @@ public class Memory {
     public void setAccessCount(int accessCount) { this.accessCount = accessCount; }
     public Instant getLastAccessAt() { return lastAccessAt; }
     public void setLastAccessAt(Instant lastAccessAt) { this.lastAccessAt = lastAccessAt; }
+    public Instant getLastDecayAt() { return lastDecayAt; }
+    public void setLastDecayAt(Instant lastDecayAt) { this.lastDecayAt = lastDecayAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }

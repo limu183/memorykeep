@@ -27,6 +27,10 @@ public class AppProperties {
         private double decayingThreshold = 10.0;
         /** 低于等于该强度 → PURGED（软删除） */
         private double purgeThreshold = 0.0;
+        /** 遗忘扫描每批大小（keyset 游标分页） */
+        private int decayBatchSize = 500;
+        /** 遗忘扫描分布式锁租约时间（秒），需大于单次扫描耗时 */
+        private long decayLockLeaseSeconds = 600;
 
         public double getDecayPerDay() { return decayPerDay; }
         public void setDecayPerDay(double decayPerDay) { this.decayPerDay = decayPerDay; }
@@ -36,6 +40,10 @@ public class AppProperties {
         public void setDecayingThreshold(double decayingThreshold) { this.decayingThreshold = decayingThreshold; }
         public double getPurgeThreshold() { return purgeThreshold; }
         public void setPurgeThreshold(double purgeThreshold) { this.purgeThreshold = purgeThreshold; }
+        public int getDecayBatchSize() { return decayBatchSize; }
+        public void setDecayBatchSize(int decayBatchSize) { this.decayBatchSize = decayBatchSize; }
+        public long getDecayLockLeaseSeconds() { return decayLockLeaseSeconds; }
+        public void setDecayLockLeaseSeconds(long decayLockLeaseSeconds) { this.decayLockLeaseSeconds = decayLockLeaseSeconds; }
     }
 
     public static class XxlJob {

@@ -40,6 +40,7 @@ public class SearchController {
         return new SearchResponse(q, results);
     }
 
+    /** 读取内容并顺带触发访问强化（get 内部会 reinforce）；复用 get 避免二次查询 */
     private String contentOf(UUID tenantId, UUID memoryId) {
         try {
             Memory m = memoryService.get(tenantId, memoryId);
